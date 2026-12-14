@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tratamiento del perro</title>
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f4c5c"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="claude:search" content="Agenda de medicinas para un perro en tratamiento veterinario. Muestra qué le toca ahora, a qué hora y cuánto, con casillas para marcar cada dosis, los baños medicados, la próxima cita y un calendario descargable con recordatorios. Parecido a una app de recordatorio de pastillas o pastillero.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1a1d);--ink:light-dark(#13262b,#e8f1f2);--mut:light-dark(#5a6f74,#9db3b8);--main:light-dark(#0f4c5c,#0b3a46);--soft:light-dark(#eaf3f4,#16292e);--line:light-dark(#d5e3e5,#25404a);--acc:#ff7a1a;--ok:light-dark(#17805a,#4fd19c);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}h2{font-size:24px;margin-bottom:12px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:2px solid var(--main);background:transparent;color:var(--ink);font-weight:700;padding:0 16px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1b0d00}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+section{padding:28px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--main);color:#fff;padding:22px 0 26px}
+header h1{font-size:clamp(30px,6vw,46px);font-weight:800}
+header .sub{opacity:.85;margin-top:6px}
+#now{margin-top:18px;background:#fff;color:#13262b;border-radius:20px;padding:20px;box-shadow:0 10px 30px #0003}
+#now .tag{display:inline-block;background:var(--acc);color:#1b0d00;font-weight:800;border-radius:99px;padding:4px 12px;font-size:14px}
+#now h3{font-size:clamp(24px,5vw,34px);margin:10px 0 4px}
+#now ul{list-style:none;padding:0;margin:12px 0}
+#now li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid #e2ecee;flex-wrap:wrap}
+#now li b{font-size:18px}#now li span{color:#4b5f64}
+#sync.off{color:#ffd2b0}.who{color:var(--ok);font-weight:700;font-size:14px;margin-top:2px}
+#setup{display:none;position:fixed;inset:0;background:#0009;place-items:center;padding:16px;z-index:9}
+#setup form{background:var(--bg);color:var(--ink);border-radius:20px;padding:22px;max-width:380px;width:100%;display:grid;gap:12px}
+#setup input{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink)}
+#sErr{color:var(--warn);font-weight:700}
+#alert{display:none;margin-top:14px;background:var(--acc);color:#1b0d00;border-radius:14px;padding:12px 16px;font-weight:700}
+</style>
+<div id="setup"><form id="setupForm">
+  <h2 style="margin:0">Bienvenida</h2>
+  <p style="margin:0">Esta app se comparte en familia. Lo que marques aquí lo ven todos los que tengan el código.</p>
+  <label>¿Quién eres? <input id="sName" placeholder="Por ejemplo: Karen o Mamá" autocomplete="name"></label>
+  <label>Código de la familia <input id="sPin" type="password" autocomplete="off" required></label>
+  <div id="sErr"></div>
+  <button class="pri" type="submit">Entrar</button>
+</form></div>
+<header>
+  <div class="wrap">
+    <h1>Tratamiento del perro</h1>
+    <div class="sub"><span id="today"></span> · <span id="sync"></span></div>
+    <div id="alert"></div>
+    <div id="now"><span class="tag">Ahora toca</span><h3>Cargando…</h3></div>
+  </div>
+</header>
+
+<style>
+.daynav{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.daynav h2{margin:0;flex:1;text-align:center;font-size:22px}
+.slot{border:2px solid var(--line);border-radius:18px;margin-bottom:14px;overflow:hidden}
+.slot>.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--soft);padding:12px 16px;flex-wrap:wrap}
+.slot>.hd h3{font-size:20px}.slot>.hd .t{color:var(--mut);font-weight:700}
+.slot.late{border-color:var(--acc)}.slot.done{opacity:.7}
+.it{display:flex;gap:14px;padding:12px 16px;border-top:1px solid var(--line);align-items:flex-start;cursor:pointer}
+.it input{width:28px;height:28px;flex:none;margin-top:2px;accent-color:var(--ok)}
+.it .n{font-weight:800;font-size:17px}.it .d{font-weight:700;color:var(--main)}
+:root[data-theme=dark] .it .d{color:#7fd3e3}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .it .d{color:#7fd3e3}}
+.it .x{color:var(--mut);font-size:15px}
+.it.ok .n{text-decoration:line-through}
+.warn{color:var(--warn);font-weight:700;font-size:15px}
+.empty{color:var(--mut);padding:8px 0}
+</style>
+<section>
+  <div class="wrap">
+    <div class="daynav"><button id="prev" aria-label="Día anterior">‹ Antes</button><h2 id="dayTitle"></h2><button id="next" aria-label="Día siguiente">Después ›</button></div>
+    <div id="day"></div>
+    <button id="goToday" style="display:none">Volver a hoy</button>
+  </div>
+</section>
+
+<style>
+#plan{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:10px 12px;border-radius:12px;background:var(--soft);cursor:pointer;align-items:start;border:0;text-align:left;font-weight:400;min-height:0}
+.row .dt{font-weight:800}.row.hoy{outline:3px solid var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:14px}
+.chip.hi{background:var(--acc);border-color:var(--acc);color:#1b0d00;font-weight:700}
+</style>
+<section style="padding-top:0">
+  <div class="wrap">
+    <h2>Próximos días</h2>
+    <p class="empty" style="margin-top:-6px">Toca un día para ver su lista completa.</p>
+    <div id="plan"></div>
+  </div>
+</section>
+
+<style>
+#meds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.med{border:2px solid var(--line);border-radius:16px;padding:16px}
+.med h3{font-size:18px;margin-bottom:6px}.med .dose{font-weight:800;color:var(--acc)}
+.med p{margin:6px 0;font-size:15px}
+.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--ok)}
+.med .st{font-size:14px;color:var(--mut);font-weight:700}
+</style>
+<section style="background:var(--soft)">
+  <div class="wrap">
+    <h2>Las medicinas</h2>
+    <div id="meds"></div>
+    <p style="margin-top:16px"><b>Extra:</b> pueden agregar hígado a su comida.</p>
+  </div>
+</section>
+
+<style>
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.box{border:2px solid var(--line);border-radius:16px;padding:16px}
+.box h3{font-size:18px;margin-bottom:10px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+input[type=time],input[type=date],select{min-height:44px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.box button{margin:6px 6px 0 0}
+small{color:var(--mut);display:block;margin-top:6px;font-size:14px}
+</style>
+<section>
+  <div class="wrap">
+    <h2>Horarios y avisos</h2>
+    <div class="set">
+      <div class="box">
+        <h3>Horas</h3>
+        <label class="f">Mañana <input type="time" id="t_manana"></label>
+        <label class="f">Mediodía <input type="time" id="t_mediodia"></label>
+        <label class="f">Noche <input type="time" id="t_noche"></label>
+        <label class="f">Doxilina en <select id="doxySlot"><option value="mediodia">Mediodía</option><option value="noche">Noche</option></select></label>
+        <small>La Doxilina tiene que ir al menos 4 h separada del Hemolitan. Como el Hemolitan va mañana y noche, la Doxilina queda mejor a mediodía, después del almuerzo.</small>
+      </div>
+      <div class="box">
+        <h3>Avisos</h3>
+        <button id="notif">Activar avisos en esta pantalla</button>
+        <button id="ics" style="display:none" class="pri">Descargar calendario</button>
+        <p style="margin:10px 0 0">Estás como <b id="meName"></b> <button id="changeMe" type="button">Cambiar</button></p>
+        <small>Los avisos de aquí solo suenan si la app está abierta. Para que te avise el celular aunque la cierres, agrega el calendario (.ics) a tu app de calendario.</small>
+      </div>
+      <div class="box">
+        <h3>Baños</h3>
+        <div id="bathInfo"></div>
+        <label class="f">Registrar baño <input type="date" id="bathDate"></label>
+        <button id="bathAdd">Guardar baño</button>
+      </div>
+      <div class="box">
+        <h3>Suspendidas por la veterinaria</h3>
+        <div id="offs"></div>
+        <small>Marca aquí lo que la doctora te diga que ya no le des, y deja de aparecer.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const MEDS={
+ pred:{n:'Prednisona 50 mg',d:'½ tableta',x:'Con comida.',info:'Aumenta la sed, el apetito y las ganas de orinar mientras la toma. Total: 19 tabletas.'},
+ doxy:{n:'Doxilina',d:'1½ tab de 150 mg + ½ tab de 50 mg',x:'Después de comer. 250 mg en total.',info:'Siempre después de comida. Al menos 4 h separada del Hemolitan.'},
+ hemo:{n:'Hemolitan Pets',d:'2.5 ml por boca',x:'Separado 4 h de la Doxilina.',info:'Cada 12 horas, hasta que la veterinaria diga que se suspende. Al menos 4 h de separación de la doxiciclina.',on:1},
+ spray:{n:'AdoEqmina spray',d:'Rociar lomo y cola',x:'Cabeza/cara con algodón, sin tocar los ojos.',info:'2 veces al día sobre la lesión del lomo y la cola. En cabeza y cara, aplicar con un algodón con cuidado, sin que toque los ojos. Hasta que se indique suspender.',on:1},
+ epi:{n:'Epi Otic limpiador',d:'1 chorro en cada oído',x:'Masajear y retirar el exceso con algodón. Antes del Otiflex.',info:'1 vez al día. Instilar, masajear y retirar el excedente con algodón. Hasta que se indique suspender.',on:1},
+ oti:{n:'Otiflex C',d:'1 pulsación en cada oído',x:'Masajear y NO retirar.',info:'2 veces al día. Instilar, masajear y no retirar. Hasta que se indique suspender.',on:1},
+ anic:{n:'Anicedan gotas',d:'1 ml por boca',x:'30–40 min antes de llegar a la clínica.',info:'Solo el día de la cita, al menos 30–40 minutos antes de llegar.'},
+ visit:{n:'Cita de control, 3–7 pm',d:'Piel, oídos, hemograma e Imidocard',x:'Llegar puntual. Le ponen la 2ª Imidocard.',info:''},
+ bath:{n:'Baño medicado',d:'Avena primero, luego Hexadene',x:'Hexadene 15 min frotando de vez en cuando, enjuagar bien y secar con secador.',info:''}
+};
+const ORDER=['pred','doxy','hemo','spray','epi','oti','anic','visit','bath'];
+const SLOTS={manana:'Mañana',mediodia:'Mediodía',noche:'Noche',cita:'Día de la cita',bano:'Baño (cuando puedas)'};
+const VISIT='2026-12-23';
+const KEY='perro-tto-v1';
+let S={t:{manana:'08:00',mediodia:'13:00',noche:'20:00',cita:'14:00',bano:'10:00'},doxySlot:'mediodia',done:{},baths:['2026-12-10'],off:{},notified:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S=Object.assign(S,s,{t:Object.assign(S.t,s.t||{})})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let Q=[];try{Q=JSON.parse(localStorage.getItem(KEY+'-q')||'[]')}catch(e){}
+const saveQ=()=>{try{localStorage.setItem(KEY+'-q',JSON.stringify(Q))}catch(e){}};
+function applyOp(o){
+  if(o.t==='done')S.done[o.k]=o.v;else if(o.t==='undone')delete S.done[o.k];
+  else if(o.t==='bath'){S.baths=S.baths.filter(b=>b!==o.d);if(o.on)S.baths.push(o.d)}
+  else if(o.t==='off'){if(o.on)S.off[o.id]=1;else delete S.off[o.id]}
+  else if(o.t==='cfg'){if(o.k==='doxySlot')S.doxySlot=o.v;else S.t[o.k]=o.v}
+}
+function fromServer(d){
+  S.done=d.done||{};S.baths=d.baths&&d.baths.length?d.baths:['2026-12-10'];S.off={};Object.keys(d.off||{}).forEach(k=>{if(d.off[k]==='1')S.off[k]=1});
+  const c=d.cfg||{};['manana','mediodia','noche'].forEach(k=>{if(c[k])S.t[k]=c[k]});if(c.doxySlot)S.doxySlot=c.doxySlot;
+  Q.forEach(applyOp);save();
+}
+let syncing=false,lastSync=0,online=true;
+function setSync(){const el=document.getElementById('sync');if(!el)return;
+  el.textContent=!S.pin?'':!online?'Sin conexión · se guardará al volver':Q.length?'Guardando…':'Compartido ✓';el.className=online?'':'off'}
+async function api(method,body){
+  const r=await fetch('/api/state',{method,headers:{'Content-Type':'application/json','x-pin':S.pin||''},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(r.status===401)throw Object.assign(new Error('pin'),{pin:1});
+  if(!r.ok)throw new Error(await r.text());return r.json();
+}
+async function sync(){
+  if(syncing||!S.pin)return;syncing=true;
+  try{let d;if(Q.length){const ops=Q.slice();d=await api('POST',{ops});Q=Q.slice(ops.length);saveQ()}else d=await api('GET');
+    fromServer(d);online=true;lastSync=Date.now();renderAll()}
+  catch(e){online=false;if(e.pin){S.pin='';save();showSetup('Ese código no es correcto.')}}
+  syncing=false;setSync();
+}
+function op(o){applyOp(o);Q.push(o);saveQ();save();renderAll();setSync();sync()}
+const stamp=()=>(S.me||'Alguien')+'|'+Date.now();
+const whoTxt=v=>{if(typeof v!=='string'||!v.includes('|'))return '';const[n,t]=v.split('|');const d=new Date(+t);return n+' · '+d.toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'})};
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const D=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((D(a)-D(b))/864e5);
+const today=()=>ymd(new Date());
+const fmt=(s,o)=>D(s).toLocaleDateString('es',o||{weekday:'long',day:'numeric',month:'long'});
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const tMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const h12=t=>{let[h,m]=t.split(':').map(Number);const p=h<12?'am':'pm';h=h%12||12;return h+(m?':'+pad(m):'')+' '+p};
+
+function bathPlan(n){
+  const b=[...S.baths].sort();let last=b[b.length-1],c=b.length,out=[];const td=today();
+  while(out.length<n&&c<12){let nd=add(last,c<4?3:7);if(nd<td)nd=td;out.push(nd);last=nd;c++}
+  return out;
+}
+function predInfo(day){
+  const p=diff(day,'2026-12-10');
+  if(p>=0&&p<=13)return{slots:['manana','noche'],n:[p*2+1,p*2+2],lbl:'2 veces'};
+  if(p>=14&&p<=18)return{slots:['noche'],n:[p+15],lbl:'1 vez'};
+  if([20,22,24,26].includes(p))return{slots:['noche'],n:[33+(p-18)/2],lbl:'día sí'};
+  if(p>18&&p<26)return{slots:[],lbl:'día no'};
+  return null;
+}
+function itemsFor(day){
+  const L=[],P=(slot,id,extra)=>L.push({slot,id,extra:extra||''});
+  const pi=predInfo(day);
+  if(pi)pi.slots.forEach((s,i)=>P(s,'pred','Dosis '+pi.n[i]+' de 37'+(pi.lbl==='día sí'?' · día por medio':'')));
+  const x=diff(day,'2026-12-03');if(x>=0&&x<30)P(S.doxySlot,'doxy','Día '+(x+1)+' de 30');
+  if(day>='2026-12-09'){
+    if(!S.off.hemo){P('manana','hemo');P('noche','hemo')}
+    if(!S.off.spray){P('manana','spray');P('noche','spray')}
+    if(!S.off.epi)P('noche','epi');
+    if(!S.off.oti){P('manana','oti');P('noche','oti')}
+  }
+  if(day===VISIT){P('cita','anic');P('cita','visit')}
+  if(S.baths.includes(day)&&day>'2026-12-10')P('bano','bath');
+  else if(day===today()&&S.baths.length<12){const nb=bathPlan(1)[0];if(nb===day){const due=add([...S.baths].sort().pop(),S.baths.length<4?3:7);P('bano','bath',due<day?'Atrasado: tocaba el '+fmt(due,{weekday:'long',day:'numeric'}):'')}}
+  else if(day>today()&&bathPlan(12).includes(day))P('bano','bath','Planeado');
+  return L;
+}
+const k=(day,it)=>day+'|'+it.slot+'|'+it.id;
+const isDone=(day,it)=>it.id==='bath'?S.baths.includes(day):!!S.done[k(day,it)];
+function grouped(day){
+  const g={};itemsFor(day).forEach(it=>(g[it.slot]=g[it.slot]||[]).push(it));
+  Object.values(g).forEach(a=>a.sort((p,q)=>ORDER.indexOf(p.id)-ORDER.indexOf(q.id)));
+  return Object.keys(SLOTS).filter(s=>g[s]).map(s=>({s,items:g[s]})).sort((a,b)=>tMin(S.t[a.s])-tMin(S.t[b.s]));
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+
+let view=today();
+function renderDay(){
+  const td=today(),gs=grouped(view);
+  document.getElementById('dayTitle').textContent=(view===td?'Hoy, ':'')+fmt(view);
+  document.getElementById('goToday').style.display=view===td?'none':'';
+  document.getElementById('day').innerHTML=gs.length?gs.map(g=>{
+    const all=g.items.every(it=>isDone(view,it));
+    const late=!all&&(view<td||(view===td&&nowMin()>=tMin(S.t[g.s])&&g.s!=='bano'));
+    const tm=g.s==='bano'?'':g.s==='cita'?'Cita 3–7 pm':h12(S.t[g.s]);
+    return `<div class="slot ${all?'done':late?'late':''}"><div class="hd"><h3>${SLOTS[g.s]}</h3><span class="t">${all?'✓ Listo':tm}</span></div>`+
+    g.items.map(it=>{const m=MEDS[it.id],ok=isDone(view,it);
+      const w=it.id==='doxy'&&S.doxySlot==='noche'?'<div class="warn">Ojo: en la noche queda junto al Hemolitan. Deben ir 4 h separados.</div>':'';
+      return `<label class="it ${ok?'ok':''}"><input type="checkbox" data-k="${esc(k(view,it))}" data-id="${it.id}" ${ok?'checked':''}><div><div class="n">${m.n}</div><div class="d">${m.d}</div><div class="x">${m.x}${it.extra?' · '+esc(it.extra):''}</div>${ok&&it.id!=='bath'&&whoTxt(S.done[k(view,it)])?`<div class="who">✓ Se lo dio ${esc(whoTxt(S.done[k(view,it)]))}</div>`:''}${w}</div></label>`}).join('')+'</div>'}).join('')
+    :'<p class="empty">Nada para este día.</p>';
+}
+document.getElementById('day').addEventListener('change',e=>{
+  const c=e.target;if(!c.dataset.k)return;
+  if(c.dataset.id==='bath')op({t:'bath',d:view,on:c.checked});
+  else op(c.checked?{t:'done',k:c.dataset.k,v:stamp()}:{t:'undone',k:c.dataset.k});
+});
+
+function renderNow(){
+  const td=today(),nm=nowMin(),el=document.getElementById('now');
+  let pick=null;
+  for(const d of [td]){for(const g of grouped(d)){const p=g.items.filter(it=>!isDone(d,it));
+    if(!p.length||g.s==='bano')continue;
+    if(d<td||nm>=tMin(S.t[g.s])){pick={d,g,p,late:true};break}}if(pick)break}
+  if(!pick){outer:for(let i=0;i<3;i++){const d=add(td,i);for(const g of grouped(d)){const p=g.items.filter(it=>!isDone(d,it));if(p.length&&g.s!=='bano'&&(i>0||tMin(S.t[g.s])>nm)){pick={d,g,p,late:false};break outer}}}}
+  if(!pick){el.innerHTML='<span class="tag">Ahora toca</span><h3>Todo al día 🎉</h3>';return}
+  const when=(pick.d===td?'hoy':pick.d===add(td,1)?'mañana':fmt(pick.d))+(pick.g.s==='cita'?'':' a las '+h12(S.t[pick.g.s]));
+  el.innerHTML=`<span class="tag">${pick.late?'Ya toca':'Lo que sigue'}</span><h3>${SLOTS[pick.g.s]} · ${when}</h3>`+
+   `<ul>${pick.p.map(it=>`<li><b>${MEDS[it.id].n}</b><span>${MEDS[it.id].d}</span></li>`).join('')}</ul>`+
+   `<button class="pri" id="allDone">Ya le di todo esto</button>`;
+  document.getElementById('allDone').onclick=()=>{const v=stamp();pick.p.forEach(it=>{if(it.id!=='bath'){applyOp({t:'done',k:k(pick.d,it),v});Q.push({t:'done',k:k(pick.d,it),v})}});saveQ();save();renderAll();sync()};
+}
+
+function renderPlan(){
+  const td=today(),bp=bathPlan(12);let h='';
+  for(let i=0;i<21;i++){const d=add(td,i),c=[];const pi=predInfo(d);
+    if(pi)c.push(['Prednisona: '+pi.lbl,pi.lbl!=='2 veces'&&(diff(d,'2026-12-10')===14||diff(d,'2026-12-10')===19)]);
+    if(diff(d,'2026-12-10')===26)c.push(['Última prednisona',1]);
+    if(diff(d,'2026-12-10')===27)c.push(['Prednisona terminada',0]);
+    const x=diff(d,'2026-12-03');if(x>=0&&x<30)c.push([x===29?'Última Doxilina':'Doxilina día '+(x+1),x===29]);
+    if(bp.includes(d)||(S.baths.includes(d)&&d>'2026-12-10'))c.push(['Baño',1]);
+    if(d===VISIT)c.push(['Cita 3–7 pm + Anicedan',1]);
+    c.push(['Oídos, spray y Hemolitan',0]);
+    h+=`<button class="row ${i===0?'hoy':''}" data-d="${d}"><span class="dt">${cap(fmt(d,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="chips">${c.map(([t,hi])=>`<span class="chip ${hi?'hi':''}">${t}</span>`).join('')}</span></button>`}
+  document.getElementById('plan').innerHTML=h;
+}
+document.getElementById('plan').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;view=r.dataset.d;renderDay();document.getElementById('dayTitle').scrollIntoView({behavior:'smooth'})});
+
+function renderMeds(){
+  const td=today(),p=Math.min(26,Math.max(0,diff(td,'2026-12-10'))),x=Math.min(30,Math.max(0,diff(td,'2026-12-03')+1));
+  const nb=bathPlan(1)[0];
+  const cards=[
+   ['pred','Del 10 al 23 dic: ½ cada 12 h · 24–28 dic: ½ cada 24 h · luego ½ día por medio: 30 dic, 1, 3 y 5 ene. Después se suspende.',Math.round(p/26*100),'Termina el 5 de enero'],
+   ['doxy','Cada 24 horas por 30 días. Empezó el 3 de diciembre.',Math.round(x/30*100),'Día '+x+' de 30 · última el 1 de enero'],
+   ['hemo','',null,S.off.hemo?'Suspendido':'Hasta que la doctora diga'],
+   ['spray','',null,S.off.spray?'Suspendido':'Hasta que la doctora diga'],
+   ['epi','',null,S.off.epi?'Suspendido':'Hasta que la doctora diga'],
+   ['oti','',null,S.off.oti?'Suspendido':'Hasta que la doctora diga'],
+   ['bath','2 veces por semana (3 días entre baños) hasta completar 2 semanas, luego 1 vez por semana durante 8 semanas, y se suspende. Primero shampoo de avena hasta sacar la suciedad. Último lavado con Hexadene: dejarlo actuar 15 min frotando de vez en cuando, enjuagar con mucha agua y secar bien con secador.',Math.round(S.baths.length/12*100),'Baño '+S.baths.length+' de 12'+(nb?' · próximo: '+fmt(nb,{weekday:'long',day:'numeric'}):'')],
+   ['anic','',null,'El 23 de diciembre'],
+   ['visit','Imidocard: 1ª dosis el 9 dic, 2ª el 23 dic (se pone en la clínica). Ese día revisan piel, oídos y hemograma. Horario 3 a 7 pm, llegar puntual.',null,'Miércoles 23 de diciembre']
+  ];
+  document.getElementById('meds').innerHTML=cards.map(([id,plan,pc,st])=>{const m=MEDS[id];
+    return `<div class="med"><h3>${id==='visit'?'Cita e Imidocard':m.n}</h3><div class="dose">${id==='visit'?'Clínica':m.d}</div><p>${plan||m.info}</p><div class="st">${st}</div>${pc!=null?`<div class="bar"><i style="width:${pc}%"></i></div>`:''}</div>`}).join('');
+}
+
+function renderSettings(){
+  ['manana','mediodia','noche'].forEach(s=>document.getElementById('t_'+s).value=S.t[s]);
+  document.getElementById('doxySlot').value=S.doxySlot;
+  const b=[...S.baths].sort();
+  document.getElementById('bathInfo').innerHTML=`<p style="margin:0 0 6px">Último baño: <b>${fmt(b[b.length-1])}</b><br>Baños hechos: ${b.length} de 12</p>`;
+  document.getElementById('offs').innerHTML=['hemo','spray','epi','oti'].map(id=>`<label class="f">${MEDS[id].n}<input type="checkbox" data-off="${id}" ${S.off[id]?'checked':''} style="width:24px;height:24px"></label>`).join('');
+}
+['manana','mediodia','noche'].forEach(s=>document.getElementById('t_'+s).addEventListener('change',e=>{if(e.target.value)op({t:'cfg',k:s,v:e.target.value})}));
+document.getElementById('doxySlot').addEventListener('change',e=>op({t:'cfg',k:'doxySlot',v:e.target.value}));
+document.getElementById('offs').addEventListener('change',e=>{const id=e.target.dataset.off;if(!id)return;op({t:'off',id,on:e.target.checked})});
+document.getElementById('bathDate').value=today();
+document.getElementById('bathAdd').onclick=()=>{const v=document.getElementById('bathDate').value;if(v&&!S.baths.includes(v))op({t:'bath',d:v,on:true})};
+document.getElementById('prev').onclick=()=>{view=add(view,-1);renderDay()};
+document.getElementById('next').onclick=()=>{view=add(view,1);renderDay()};
+document.getElementById('goToday').onclick=()=>{view=today();renderDay()};
+
+function renderAll(){document.getElementById('today').textContent=cap(fmt(today()));renderNow();renderDay();renderPlan();renderMeds();renderSettings()}
+
+/* avisos con la app abierta */
+let ac=null;
+function beep(){try{ac=ac||new AudioContext();[0,.35,.7].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.2)})}catch(e){}}
+document.getElementById('notif').onclick=async()=>{beep();try{if('Notification' in window&&Notification.permission!=='granted')await Notification.requestPermission()}catch(e){}document.getElementById('notif').textContent='Avisos activados ✓'};
+function check(){
+  const td=today(),nm=nowMin(),al=document.getElementById('alert');let msg='';
+  for(const g of grouped(td)){if(g.s==='bano')continue;const p=g.items.filter(it=>!isDone(td,it));const key=td+'|'+g.s;
+    if(p.length&&nm>=tMin(S.t[g.s])&&nm<tMin(S.t[g.s])+240){msg='Ya toca la dosis de la '+SLOTS[g.s].toLowerCase()+': '+p.map(it=>MEDS[it.id].n).join(', ');
+      if(!S.notified[key]){S.notified[key]=1;save();beep();try{if(Notification.permission==='granted')new Notification('Medicinas del perro',{body:msg})}catch(e){}}}}
+  al.style.display=msg?'block':'none';al.textContent=msg;
+  if(view===td||document.getElementById('dayTitle').textContent.startsWith('Hoy'))renderNow();
+}
+let lastDay=today();
+setInterval(()=>{if(today()!==lastDay){if(view===lastDay)view=today();lastDay=today();renderAll()}check()},30000);
+
+/* calendario .ics */
+function ics(){
+  const td=today(),st=Date.now(),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//perro//tto//ES','CALSCALE:GREGORIAN'];let n=0;
+  const dt=(d,t)=>d.replace(/-/g,'')+'T'+t.replace(':','')+'00';
+  const ev=(title,desc,d,t,rr,alarms)=>{L.push('BEGIN:VEVENT','UID:perro-'+st+'-'+(n++)+'@tto','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+    t?'DTSTART:'+dt(d,t):'DTSTART;VALUE=DATE:'+d.replace(/-/g,''),t?'DTEND:'+d.replace(/-/g,'')+'T'+endT(t)+'00':'DTEND;VALUE=DATE:'+add(d,1).replace(/-/g,''),
+    'SUMMARY:'+title,'DESCRIPTION:'+desc.replace(/,/g,'\\,'));if(rr)L.push('RRULE:'+rr);
+    (alarms||['PT0M']).forEach(a=>L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+title,'TRIGGER:'+(a.startsWith('-')?a:a),'END:VALARM'));L.push('END:VEVENT')};
+  const endT=t=>{const m=Math.min(tMin(t)+15,1439);return pad(Math.floor(m/60))+pad(m%60)};
+  const until=d=>'UNTIL='+d.replace(/-/g,'')+'T235959';
+  const t=S.t;
+  if(td<='2026-12-23'){ev('Prednisona ½ tableta (mañana)','Con comida.',td,t.manana,'FREQ=DAILY;'+until('2026-12-23'))}
+  if(td<='2026-12-28'){ev('Prednisona ½ tableta (noche)','Con comida.',td,t.noche,'FREQ=DAILY;'+until('2026-12-28'))}
+  ['2026-12-30','2027-01-01','2027-01-03','2027-01-05'].filter(d=>d>=td).forEach((d,i,a)=>ev('Prednisona ½ tableta (día por medio)',a.length-1===i?'Última dosis. Después se suspende.':'Un día sí y un día no.',d,t.noche));
+  if(td<='2027-01-01')ev('Doxilina: 1½ tab de 150 mg + ½ tab de 50 mg','Después de comer. Al menos 4 h separada del Hemolitan.',td,t[S.doxySlot],'FREQ=DAILY;'+until('2027-01-01'));
+  const m=['hemo','spray','oti'].filter(i=>!S.off[i]).map(i=>MEDS[i].n+': '+MEDS[i].d);
+  const nn=['hemo','spray','epi','oti'].filter(i=>!S.off[i]).map(i=>MEDS[i].n+': '+MEDS[i].d);
+  if(m.length)ev('Rutina de mañana del perro',m.join(' / ')+'. Borra este evento cuando la veterinaria lo suspenda.',td,t.manana,'FREQ=DAILY');
+  if(nn.length)ev('Rutina de noche del perro',nn.join(' / ')+'. Primero Epi Otic y luego Otiflex.',td,t.noche,'FREQ=DAILY');
+  bathPlan(12).forEach(d=>ev('Baño con avena + Hexadene','Avena hasta sacar la suciedad. Hexadene 15 min frotando de vez en cuando. Enjuagar bien y secar con secador.',d,null,null,['PT9H']));
+  if(td<=VISIT)ev('Cita veterinaria + Imidocard (dar 1 ml de Anicedan antes)','Dar 1 ml de Anicedan por boca 30–40 min antes de llegar. Seguimiento de piel, oídos, hemograma e Imidocard. Horario 3–7 pm.',VISIT,'15:00',null,['-PT3H','-PT1H']);
+  L.push('END:VCALENDAR');return L.join('\r\n');
+}
+window.__ics=ics;
+{const b=document.getElementById('ics');b.style.display='';b.onclick=()=>{const u=URL.createObjectURL(new Blob([ics()],{type:'text/calendar'}));const a=document.createElement('a');a.href=u;a.download='tratamiento-perro.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}}
+
+/* configuración inicial: código y nombre */
+function showSetup(err){const o=document.getElementById('setup');o.style.display='grid';document.getElementById('sName').value=S.me||'';document.getElementById('sErr').textContent=err||''}
+document.getElementById('setupForm').addEventListener('submit',e=>{e.preventDefault();
+  S.me=document.getElementById('sName').value.trim().slice(0,20)||'Alguien';S.pin=document.getElementById('sPin').value.trim();save();
+  document.getElementById('setup').style.display='none';document.getElementById('meName').textContent=S.me;sync()});
+document.getElementById('changeMe').onclick=()=>showSetup('');
+document.getElementById('meName').textContent=S.me||'';
+if(!S.pin)showSetup('');else sync();
+setInterval(sync,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('online',sync);
+
+renderAll();check();
+}
+</script>
+</body>
+</html>
